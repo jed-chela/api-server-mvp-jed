@@ -1,8 +1,10 @@
 import logging
 
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
+import os
 
 from app.database.session import engine
 from app.database.base import Base
@@ -12,10 +14,34 @@ from app.core.logging import logger
 
 
 # ----------------------------------
-# Create tables
+# Create tables & directories
 # ----------------------------------
 
+def ensure_schema_columns(target_engine) -> None:
+    """Idempotently add new columns on existing PostgreSQL databases."""
+    if target_engine.dialect.name != "postgresql":
+        return
+    ddl_statements = [
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url VARCHAR",
+        "ALTER TABLE family_members ADD COLUMN IF NOT EXISTS display_name VARCHAR",
+        "ALTER TABLE family_members ADD COLUMN IF NOT EXISTS birthdate DATE",
+        "ALTER TABLE family_members ADD COLUMN IF NOT EXISTS passport VARCHAR",
+        "ALTER TABLE otp_codes ADD COLUMN IF NOT EXISTS purpose VARCHAR",
+        "ALTER TABLE otp_codes ADD COLUMN IF NOT EXISTS attempts INTEGER NOT NULL DEFAULT 0",
+        # Existing accounts count as verified; new ones start unverified.
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT TRUE",
+        "ALTER TABLE users ALTER COLUMN email_verified SET DEFAULT FALSE",
+    ]
+    with target_engine.begin() as conn:
+        for stmt in ddl_statements:
+            conn.execute(text(stmt))
+
+
 Base.metadata.create_all(bind=engine)
+ensure_schema_columns(engine)
+os.makedirs(os.path.join("static", "photos"), exist_ok=True)
+os.makedirs(os.path.join("static", "avatars"), exist_ok=True)
+os.makedirs(os.path.join("static", "uploads"), exist_ok=True)
 
 
 # ----------------------------------
@@ -23,6 +49,9 @@ Base.metadata.create_all(bind=engine)
 # ----------------------------------
 
 app = FastAPI(title="Afamilia API")
+
+# Serve static files (Firebase uploads placeholder)
+app.mount("/static", StaticFiles(directory="static"), name="static")
 
 
 # Register routers

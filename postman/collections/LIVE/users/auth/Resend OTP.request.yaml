@@ -1,0 +1,13 @@
+$kind: http-request
+name: "Resend OTP"
+url: "{{base_url}}/auth/resend-otp"
+method: "POST"
+headers:
+  "Content-Type": "application/json"
+body:
+  type: "json"
+  content: |+
+    {
+      "email": "john.doe@example.com"
+    }
+order: 5500

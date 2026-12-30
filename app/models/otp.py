@@ -14,6 +14,10 @@ class OTP(Base):
 
     code = Column(String)
 
+    purpose = Column(String, nullable=True)  # "signup" | "reset"
+
+    attempts = Column(Integer, default=0, server_default="0", nullable=False)
+
     expires_at = Column(DateTime)
 
     is_used = Column(Boolean, default=False)

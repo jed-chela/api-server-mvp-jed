@@ -27,9 +27,11 @@ class SocialLoginRequest(BaseModel):
 
 class SignUpRequest(BaseModel):
 
-    surname: str
-    firstname: str
-    othername: Optional[str]
+    fullname: Optional[str] = None
+    surname: Optional[str] = None
+    firstname: Optional[str] = None
+    othername: Optional[str] = None
+    username: Optional[str] = None
 
     email: EmailStr
 
@@ -43,13 +45,14 @@ class SignUpRequest(BaseModel):
     password: Optional[str] = None
 
 
+
 # -------------------------
 # FAMILY INFO
 # -------------------------
 
 class FamilyInfoRequest(BaseModel):
 
-    user_id: int
+    signup_token: str
 
     family_size: int
 
@@ -78,6 +81,10 @@ class ForgotPasswordRequest(BaseModel):
     email: EmailStr
 
 
+class ResendOTPRequest(BaseModel):
+    email: EmailStr
+
+
 class VerifyResetOTPRequest(BaseModel):
     email: EmailStr
     otp: str
@@ -85,4 +92,5 @@ class VerifyResetOTPRequest(BaseModel):
 
 class ResetPasswordRequest(BaseModel):
     email: EmailStr
+    reset_token: str
     new_password: str
