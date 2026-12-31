@@ -10,6 +10,7 @@ from app.database.session import engine
 from app.database.base import Base
 
 from app.api.v1.router import api_router
+from app.api_docs import register_docs
 from app.core.logging import logger
 
 
@@ -31,6 +32,14 @@ def ensure_schema_columns(target_engine) -> None:
         # Existing accounts count as verified; new ones start unverified.
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT TRUE",
         "ALTER TABLE users ALTER COLUMN email_verified SET DEFAULT FALSE",
+        # create_all makes chore_assignees; this carries over existing assignees.
+        "INSERT INTO chore_assignees (chore_id, user_id) "
+        "SELECT id, assignee_id FROM chores WHERE assignee_id IS NOT NULL ON CONFLICT DO NOTHING",
+        "ALTER TABLE expenses ADD COLUMN IF NOT EXISTS paid_by INTEGER REFERENCES users(id) ON DELETE SET NULL",
+        "ALTER TABLE expenses ADD COLUMN IF NOT EXISTS expense_time VARCHAR",
+        "ALTER TABLE events ADD COLUMN IF NOT EXISTS end_time VARCHAR",
+        "ALTER TABLE family_invites ADD COLUMN IF NOT EXISTS display_name VARCHAR",
+        "ALTER TABLE family_invites ADD COLUMN IF NOT EXISTS birthdate DATE",
     ]
     with target_engine.begin() as conn:
         for stmt in ddl_statements:
@@ -48,7 +57,8 @@ os.makedirs(os.path.join("static", "uploads"), exist_ok=True)
 # FastAPI App
 # ----------------------------------
 
-app = FastAPI(title="Afamilia API")
+app = FastAPI(title="Afamilia API", docs_url=None, redoc_url=None)
+register_docs(app)
 
 # Serve static files (Firebase uploads placeholder)
 app.mount("/static", StaticFiles(directory="static"), name="static")

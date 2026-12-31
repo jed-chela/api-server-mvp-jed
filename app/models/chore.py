@@ -1,7 +1,15 @@
-from sqlalchemy import Column, Integer, String, Date, DateTime, ForeignKey
+from sqlalchemy import Column, Integer, String, Date, DateTime, ForeignKey, Table
 from sqlalchemy.orm import relationship
 from datetime import datetime
 from app.database.base import Base
+
+
+chore_assignees = Table(
+    "chore_assignees",
+    Base.metadata,
+    Column("chore_id", Integer, ForeignKey("chores.id", ondelete="CASCADE"), primary_key=True),
+    Column("user_id", Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
+)
 
 
 class Chore(Base):
@@ -12,6 +20,7 @@ class Chore(Base):
     space_id = Column(Integer, ForeignKey("family_spaces.id", ondelete="CASCADE"), index=True)
     title = Column(String, index=True)
     description = Column(String, nullable=True)
+    # The first of `assignees`
     assignee_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     due_date = Column(Date, index=True, nullable=True)
     due_time = Column(String, nullable=True)  # e.g., "18:00"
@@ -21,3 +30,4 @@ class Chore(Base):
 
     space = relationship("FamilySpace")
     assignee = relationship("User")
+    assignees = relationship("User", secondary=chore_assignees)

@@ -31,8 +31,11 @@ class Expense(Base):
     expense_date = Column(Date, index=True)
     category = Column(String, nullable=True)
     details = Column(String, nullable=True)
+    expense_time = Column(String, nullable=True)  # e.g., "18:00"
+    paid_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
     budget = relationship("Budget", back_populates="expenses")
-    creator = relationship("User")
+    creator = relationship("User", foreign_keys=[created_by])
+    payer = relationship("User", foreign_keys=[paid_by])

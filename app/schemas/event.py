@@ -8,6 +8,7 @@ class EventBase(BaseModel):
     description: Optional[str] = None
     date: date_type
     time: Optional[str] = None  # e.g. "10:30"
+    end_time: Optional[str] = None
     category: str  # e.g. "Birthday", "Meeting", "Reminder"
 
 
@@ -20,6 +21,7 @@ class EventUpdate(BaseModel):
     description: Optional[str] = None
     date: Optional[date_type] = None
     time: Optional[str] = None
+    end_time: Optional[str] = None
     category: Optional[str] = None
 
 

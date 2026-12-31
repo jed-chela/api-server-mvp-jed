@@ -1,6 +1,6 @@
 from pydantic import BaseModel
 from datetime import date as date_type, datetime
-from typing import Optional
+from typing import List, Optional
 from app.schemas.user import UserResponse
 
 
@@ -15,7 +15,8 @@ class ChoreBase(BaseModel):
 
 
 class ChoreCreate(ChoreBase):
-    pass
+    # Replaces assignee_id when sent
+    assignee_ids: Optional[List[int]] = None
 
 
 class ChoreUpdate(BaseModel):
@@ -26,6 +27,7 @@ class ChoreUpdate(BaseModel):
     due_time: Optional[str] = None
     status: Optional[str] = None
     points_reward: Optional[int] = None
+    assignee_ids: Optional[List[int]] = None
 
 
 class ChoreResponse(ChoreBase):
@@ -33,6 +35,7 @@ class ChoreResponse(ChoreBase):
     space_id: int
     created_at: datetime
     assignee: Optional[UserResponse] = None
+    assignees: List[UserResponse] = []
 
     class Config:
         from_attributes = True

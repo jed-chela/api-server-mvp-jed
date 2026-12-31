@@ -14,6 +14,10 @@ class FamilySpaceCreate(FamilySpaceBase):
     pass
 
 
+class FamilySpaceUpdate(BaseModel):
+    name: str
+
+
 class FamilyMemberBase(BaseModel):
     user_id: int
     role: str  # "parent" | "child"

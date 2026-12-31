@@ -45,6 +45,7 @@ def create_event(
         description=payload.description,
         date=payload.date,
         time=payload.time,
+        end_time=payload.end_time,
         category=payload.category,
         created_by=current_user.id
     )

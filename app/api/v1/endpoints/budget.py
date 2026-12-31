@@ -7,8 +7,11 @@ from app.models.user import User
 from app.models.family import FamilyMember
 from app.models.budget import Budget, Expense
 from app.schemas.budget import BudgetCreate, BudgetResponse, ExpenseCreate, ExpenseResponse
+from app.services.family_service import check_members
 
 router = APIRouter(prefix="/budgets", tags=["Budgets"])
+
+NOT_A_MEMBER = "The person who paid is not a member of your family space"
 
 
 def get_user_space_id(db: Session, user_id: int) -> int:
@@ -134,6 +137,7 @@ def create_expense(
             detail="Budget not found in family space"
         )
 
+    check_members(db, space_id, [payload.paid_by], NOT_A_MEMBER)
     db_expense = Expense(
         budget_id=budget_id,
         name=payload.name,
@@ -141,6 +145,8 @@ def create_expense(
         expense_date=payload.expense_date,
         category=payload.category,
         details=payload.details,
+        expense_time=payload.expense_time,
+        paid_by=payload.paid_by or current_user.id,
         created_by=current_user.id
     )
     db.add(db_expense)
@@ -149,6 +155,36 @@ def create_expense(
     recalculate_budget(db, budget_id)
     db.refresh(db_expense)
     return db_expense
+
+
+@router.put("/{budget_id}/expenses/{expense_id}", response_model=ExpenseResponse)
+def update_expense(
+    budget_id: int,
+    expense_id: int,
+    payload: ExpenseCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    space_id = get_user_space_id(db, current_user.id)
+    expense = (
+        db.query(Expense)
+        .join(Budget, Expense.budget_id == Budget.id)
+        .filter(Expense.id == expense_id, Budget.id == budget_id, Budget.space_id == space_id)
+        .first()
+    )
+    if not expense:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Expense not found"
+        )
+
+    check_members(db, space_id, [payload.paid_by], NOT_A_MEMBER, already=[expense.paid_by])
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        setattr(expense, field, value)
+    db.commit()
+    recalculate_budget(db, budget_id)
+    db.refresh(expense)
+    return expense
 
 
 @router.delete("/{budget_id}/expenses/{expense_id}", status_code=status.HTTP_204_NO_CONTENT)

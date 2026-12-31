@@ -47,6 +47,16 @@ def _ensure_default_channel(db: Session, space_id: int, actor_id: int) -> None:
     db.commit()
 
 
+def _channel_name(channel: ChatChannel, viewer_id: int) -> str:
+    """A direct chat is named after the other person, whoever is looking."""
+    if channel.is_direct:
+        for member in channel.members:
+            if member.user_id != viewer_id and member.user:
+                name = f"{member.user.firstname} {member.user.surname}".strip()
+                return name or member.user.email
+    return channel.name
+
+
 def _require_channel_membership(
     db: Session, channel_id: int, space_id: int, user_id: int
 ) -> tuple[ChatChannel, ChannelMember]:
@@ -113,7 +123,7 @@ def get_channels(
             ChatChannelResponse(
                 id=channel.id,
                 space_id=channel.space_id,
-                name=channel.name,
+                name=_channel_name(channel, current_user.id),
                 is_direct=channel.is_direct,
                 created_by=channel.created_by,
                 created_at=channel.created_at,
@@ -148,6 +158,19 @@ def create_channel(
             detail="All channel members must belong to your family space",
         )
 
+    if payload.is_direct:
+        if len(unique_member_ids) != 2:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="A direct chat needs one other family member",
+            )
+        direct_chats = db.query(ChatChannel).filter(
+            ChatChannel.space_id == space_id, ChatChannel.is_direct.is_(True)
+        )
+        for existing in direct_chats:
+            if {m.user_id for m in existing.members} == unique_member_ids:
+                return next(c for c in get_channels(db, current_user) if c.id == existing.id)
+
     channel = ChatChannel(
         space_id=space_id,
         name=payload.name,
@@ -165,7 +188,7 @@ def create_channel(
     return ChatChannelResponse(
         id=channel.id,
         space_id=channel.space_id,
-        name=channel.name,
+        name=_channel_name(channel, current_user.id),
         is_direct=channel.is_direct,
         created_by=channel.created_by,
         created_at=channel.created_at,

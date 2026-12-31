@@ -7,6 +7,7 @@ from app.models.user import User
 from app.models.family import FamilyMember
 from app.models.chore import Chore
 from app.schemas.chore import ChoreCreate, ChoreUpdate, ChoreResponse
+from app.services.family_service import check_members
 from app.services.notification_service import notify_space_members
 from app.services.reward_service import handle_chore_toggle
 
@@ -21,6 +22,19 @@ def get_user_space_id(db: Session, user_id: int) -> int:
             detail="User is not part of any family space"
         )
     return member.space_id
+
+
+def set_assignees(db: Session, chore: Chore, user_ids: List[int]) -> None:
+    ids = list(dict.fromkeys(user_ids))
+    check_members(
+        db,
+        chore.space_id,
+        ids,
+        "Assignee is not a member of your family space",
+        already=[u.id for u in chore.assignees],
+    )
+    chore.assignees = db.query(User).filter(User.id.in_(ids)).all() if ids else []
+    chore.assignee_id = ids[0] if ids else None
 
 
 @router.get("/", response_model=List[ChoreResponse])
@@ -41,27 +55,19 @@ def create_chore(
 ):
     space_id = get_user_space_id(db, current_user.id)
 
-    if payload.assignee_id:
-        assignee_member = db.query(FamilyMember).filter(
-            FamilyMember.user_id == payload.assignee_id,
-            FamilyMember.space_id == space_id
-        ).first()
-        if not assignee_member:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Assignee is not a member of your family space"
-            )
-
     db_chore = Chore(
         space_id=space_id,
         title=payload.title,
         description=payload.description,
-        assignee_id=payload.assignee_id,
         due_date=payload.due_date,
         due_time=payload.due_time,
         status=payload.status,
         points_reward=payload.points_reward
     )
+    ids = payload.assignee_ids
+    if ids is None:
+        ids = [payload.assignee_id] if payload.assignee_id else []
+    set_assignees(db, db_chore, ids)
     db.add(db_chore)
     db.commit()
     db.refresh(db_chore)
@@ -83,17 +89,14 @@ def update_chore(
             detail="Chore not found"
         )
 
-    for field, value in payload.dict(exclude_unset=True).items():
-        if field == "assignee_id" and value:
-            assignee_member = db.query(FamilyMember).filter(
-                FamilyMember.user_id == value,
-                FamilyMember.space_id == space_id
-            ).first()
-            if not assignee_member:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Assignee is not a member of your family space"
-                )
+    updates = payload.model_dump(exclude_unset=True)
+    assignee_id = updates.pop("assignee_id", None)
+    assignee_ids = updates.pop("assignee_ids", None)
+    if assignee_ids is not None:
+        set_assignees(db, db_chore, assignee_ids)
+    elif "assignee_id" in payload.model_fields_set:
+        set_assignees(db, db_chore, [assignee_id] if assignee_id else [])
+    for field, value in updates.items():
         setattr(db_chore, field, value)
 
     db.commit()

@@ -14,6 +14,7 @@ class Event(Base):
     description = Column(String, nullable=True)
     date = Column(Date, index=True)
     time = Column(String, nullable=True)  # e.g., "10:30"
+    end_time = Column(String, nullable=True)
     category = Column(String, index=True)  # e.g., "Birthday", "Meeting", "Reminder"
     created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)

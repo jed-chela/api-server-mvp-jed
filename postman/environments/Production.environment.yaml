@@ -1,5 +1,5 @@
 name: Production
 values:
   - key: base_url
-    value: ''
+    value: 'https://api-server-mvp-jed-production.up.railway.app'
 color: 240

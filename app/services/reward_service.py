@@ -73,7 +73,8 @@ def handle_chore_toggle(db: Session, chore: Chore, new_status: str, actor_id: in
     net_points = int(net_for_chore or 0)
 
     if new_status == "closed" and (chore.points_reward or 0) > 0 and net_points == 0:
-        recipient_id = chore.assignee_id or actor_id
+        did_it = any(u.id == actor_id for u in chore.assignees)
+        recipient_id = actor_id if did_it else (chore.assignee_id or actor_id)
         db.add(
             PointTransaction(
                 space_id=chore.space_id,

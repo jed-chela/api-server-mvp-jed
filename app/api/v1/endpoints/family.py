@@ -2,8 +2,8 @@ import secrets
 from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
-from sqlalchemy import or_
-from typing import List
+from sqlalchemy import func, or_
+from typing import List, Optional
 
 from app.database.deps import get_db, get_current_user
 from app.models.user import User
@@ -15,16 +15,22 @@ from app.schemas.family import (
     FamilyMemberResponse,
     FamilyMemberUpdate,
     FamilySpaceResponse,
+    FamilySpaceUpdate,
 )
-from app.schemas.invite import InviteCreate, InviteResponse
+from app.schemas.invite import InviteCreate, InviteResponse, JoinRequest
 from app.schemas.invite_link import (
     InviteLinkCreate,
     InviteLinkInspectResponse,
     InviteLinkResponse,
 )
-from app.services.notification_service import notify_space_members
+from app.services.family_service import announce_member, join_space
 
 router = APIRouter(prefix="/family", tags=["Family"])
+
+# No look-alike characters (0/o, 1/l/i). 10 of these 31 is about 8 x 10^14 codes,
+# too many to guess while a link is valid.
+INVITE_CODE_CHARS = "23456789abcdefghjkmnpqrstuvwxyz"
+INVITE_CODE_LENGTH = 10
 
 
 @router.get("/space", response_model=FamilySpaceResponse)
@@ -38,6 +44,29 @@ def get_family_space(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="User is not part of any family space"
         )
+    return member.space
+
+
+@router.put("/space", response_model=FamilySpaceResponse)
+def rename_family_space(
+    payload: FamilySpaceUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    member = db.query(FamilyMember).filter(FamilyMember.user_id == current_user.id).first()
+    if not member or member.role != "manager":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only family space managers can change the name"
+        )
+    name = payload.name.strip()
+    if not name:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="The family space needs a name"
+        )
+    member.space.name = name
+    db.commit()
     return member.space
 
 
@@ -99,7 +128,7 @@ def invite_member(
                 detail="User is already a member of this family space"
             )
     elif payload.type == "email":
-        target_user = db.query(User).filter(User.email == payload.value).first()
+        target_user = db.query(User).filter(func.lower(User.email) == payload.value.strip().lower()).first()
         if target_user:
             existing = db.query(FamilyMember).filter(
                 FamilyMember.user_id == target_user.id,
@@ -111,12 +140,21 @@ def invite_member(
                     detail="User is already a member of this family space"
                 )
 
-    # Create the invitation
+    # Inviting the same person again replaces the earlier invitation
+    db.query(FamilyInvite).filter(
+        FamilyInvite.space_id == member.space_id,
+        FamilyInvite.invite_type == payload.type,
+        func.lower(FamilyInvite.invite_value) == payload.value.strip().lower(),
+        FamilyInvite.status == "pending"
+    ).update({FamilyInvite.status: "cancelled"}, synchronize_session=False)
+
     invite = FamilyInvite(
         space_id=member.space_id,
         invite_type=payload.type,
-        invite_value=payload.value,
+        invite_value=payload.value.strip(),
         role=payload.role,
+        display_name=payload.display_name,
+        birthdate=payload.birthdate,
         status="pending",
         invited_by=current_user.id
     )
@@ -133,7 +171,7 @@ def get_my_invites(
 ):
     # Fetch pending invites matching current user's email or username
     conditions = [
-        (FamilyInvite.invite_type == "email") & (FamilyInvite.invite_value == current_user.email)
+        (FamilyInvite.invite_type == "email") & (func.lower(FamilyInvite.invite_value) == current_user.email.lower())
     ]
     if current_user.username:
         conditions.append(
@@ -150,6 +188,7 @@ def get_my_invites(
 @router.post("/invites/{invite_id}/accept", response_model=FamilyMemberResponse)
 def accept_invite(
     invite_id: int,
+    payload: Optional[JoinRequest] = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
@@ -166,7 +205,7 @@ def accept_invite(
 
     # Verify if invite belongs to current user
     matches = False
-    if invite.invite_type == "email" and invite.invite_value == current_user.email:
+    if invite.invite_type == "email" and invite.invite_value.lower() == current_user.email.lower():
         matches = True
     elif invite.invite_type == "username" and current_user.username and invite.invite_value == current_user.username:
         matches = True
@@ -188,27 +227,19 @@ def accept_invite(
         db.commit()
         return existing
 
-    # Add as new member
-    new_member = FamilyMember(
-        user_id=current_user.id,
-        space_id=invite.space_id,
-        role=invite.role
+    new_member = join_space(
+        db,
+        current_user,
+        invite.space_id,
+        invite.role,
+        leave_current=bool(payload and payload.leave_current),
+        display_name=invite.display_name,
+        birthdate=invite.birthdate,
     )
-    db.add(new_member)
     invite.status = "accepted"
     db.commit()
     db.refresh(new_member)
-
-    member_name = f"{current_user.firstname} {current_user.surname}".strip() or current_user.email
-    notify_space_members(
-        db=db,
-        space_id=invite.space_id,
-        actor_id=current_user.id,
-        title="New family member",
-        subtitle=f"{member_name} joined the family space",
-        notification_type="member_joined",
-        reference_id=new_member.id,
-    )
+    announce_member(db, new_member, current_user, "joined the family space")
     return new_member
 
 
@@ -231,7 +262,7 @@ def decline_invite(
 
     # Verify if invite belongs to current user
     matches = False
-    if invite.invite_type == "email" and invite.invite_value == current_user.email:
+    if invite.invite_type == "email" and invite.invite_value.lower() == current_user.email.lower():
         matches = True
     elif invite.invite_type == "username" and current_user.username and invite.invite_value == current_user.username:
         matches = True
@@ -400,7 +431,7 @@ def create_invite_link(
             detail="Only space managers can create invite links"
         )
 
-    token = secrets.token_urlsafe(16)
+    token = "".join(secrets.choice(INVITE_CODE_CHARS) for _ in range(INVITE_CODE_LENGTH))
     expires_at = datetime.utcnow() + timedelta(days=max(1, payload.expires_in_days))
 
     link = FamilyInviteLink(
@@ -484,6 +515,7 @@ def inspect_invite_link(
 @router.post("/invites/link/{token}/join", response_model=FamilyMemberResponse)
 def join_via_invite_link(
     token: str,
+    payload: Optional[JoinRequest] = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
@@ -506,33 +538,17 @@ def join_via_invite_link(
             detail="Invite link has reached its maximum uses"
         )
 
-    existing_membership = db.query(FamilyMember).filter(FamilyMember.user_id == current_user.id).first()
-    if existing_membership:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="User already belongs to a family space"
-        )
-
-    new_member = FamilyMember(
-        user_id=current_user.id,
-        space_id=link.space_id,
-        role=link.role,
+    new_member = join_space(
+        db,
+        current_user,
+        link.space_id,
+        link.role,
+        leave_current=bool(payload and payload.leave_current),
     )
-    db.add(new_member)
     link.use_count += 1
     db.commit()
     db.refresh(new_member)
-
-    member_name = f"{current_user.firstname} {current_user.surname}".strip() or current_user.email
-    notify_space_members(
-        db=db,
-        space_id=link.space_id,
-        actor_id=current_user.id,
-        title="New family member",
-        subtitle=f"{member_name} joined via invite link",
-        notification_type="member_joined",
-        reference_id=new_member.id,
-    )
+    announce_member(db, new_member, current_user, "joined via invite link")
     return new_member
 
 

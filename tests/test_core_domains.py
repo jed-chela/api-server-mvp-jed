@@ -50,6 +50,14 @@ def test_core_domains_crud_and_cross_space_isolation(client: TestClient):
     )
     assert exp_res.status_code == 201
     exp_id = exp_res.json()["id"]
+    edited = {"name": "Milk", "amount": 40.0, "expense_date": "2026-12-17", "category": "Food"}
+    exp_url = f"/budgets/{budget_id}/expenses/{exp_id}"
+    assert client.put(exp_url, headers=user_b["headers"], json=edited).status_code == 404
+    put_res = client.put(exp_url, headers=user_a["headers"], json=edited)
+    assert put_res.status_code == 200
+    assert (put_res.json()["amount"], put_res.json()["expense_date"]) == (40.0, "2026-12-17")
+    budget = next(b for b in client.get("/budgets/", headers=user_a["headers"]).json() if b["id"] == budget_id)
+    assert (budget["spend"], budget["remaining"]) == (40.0, 460.0)
     assert client.delete(f"/budgets/{budget_id}/expenses/{exp_id}", headers=user_a["headers"]).status_code == 204
 
     # Meals

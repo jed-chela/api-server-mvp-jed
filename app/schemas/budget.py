@@ -10,6 +10,8 @@ class ExpenseBase(BaseModel):
     expense_date: date_type
     category: Optional[str] = None
     details: Optional[str] = None
+    expense_time: Optional[str] = None  # e.g. "18:00"
+    paid_by: Optional[int] = None  # defaults to whoever adds the expense
 
 
 class ExpenseCreate(ExpenseBase):
@@ -22,6 +24,7 @@ class ExpenseResponse(ExpenseBase):
     created_by: Optional[int] = None
     created_at: datetime
     creator: Optional[UserResponse] = None
+    payer: Optional[UserResponse] = None
 
     class Config:
         from_attributes = True

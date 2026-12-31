@@ -81,7 +81,7 @@ def update_meal(
         )
 
     for field, value in payload.dict(exclude_unset=True).items():
-        if field == "member_id" and value:
+        if field == "member_id" and value and value != db_meal.member_id:
             member = db.query(FamilyMember).filter(
                 FamilyMember.user_id == value,
                 FamilyMember.space_id == space_id
