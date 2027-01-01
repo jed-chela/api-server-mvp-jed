@@ -6,7 +6,7 @@ from typing import Generator
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -19,13 +19,14 @@ if str(ROOT_DIR) not in sys.path:
 os.environ["SECRET_KEY"] = "test-secret-key-that-is-long-enough-0123"
 os.environ["BREVO_API_KEY"] = ""
 os.environ["PAYSTACK_SECRET_KEY"] = ""
+os.environ["PAYSTACK_PUBLIC_KEY"] = ""
 os.environ["ADMIN_USER_IDS"] = ""
 
 from app.database.base import Base  # noqa: E402
 from app.database.deps import get_db  # noqa: E402
 from app.api.v1.router import api_router  # noqa: E402
 from app.models.user import User  # noqa: E402
-from app.services import email_service  # noqa: E402
+from app.services import email_service, login_limit_service  # noqa: E402
 
 SQLALCHEMY_DATABASE_URL = "sqlite:///:memory:"
 
@@ -34,12 +35,20 @@ engine = create_engine(
     connect_args={"check_same_thread": False},
     poolclass=StaticPool,
 )
+
+
+@event.listens_for(engine, "connect")
+def enforce_foreign_keys(connection, _record) -> None:
+    connection.execute("PRAGMA foreign_keys=ON")  # as PostgreSQL does
+
+
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 
 @pytest.fixture(autouse=True)
 def reset_database() -> Generator[None, None, None]:
     Base.metadata.create_all(bind=engine)
+    login_limit_service._failures.clear()
     yield
     Base.metadata.drop_all(bind=engine)
 

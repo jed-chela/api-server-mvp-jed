@@ -10,6 +10,7 @@ from app.utils.otp import generate_otp
 OTP_EXPIRY_MINUTES = 10
 OTP_MAX_ATTEMPTS = 5
 OTP_RESEND_SECONDS = 60
+OTP_MAX_PER_HOUR = 5
 
 PURPOSE_SIGNUP = "signup"
 PURPOSE_RESET = "reset"
@@ -25,11 +26,19 @@ def _latest_otp(db: Session, email: str, purpose: str):
 
 
 def create_otp(db: Session, email: str, purpose: str) -> str | None:
-    """Create a code, or return None if one was issued moments ago."""
+    """Create a code, or return None if too many were issued lately."""
 
     now = datetime.utcnow()
     latest = _latest_otp(db, email, purpose)
     if latest and latest.created_at > now - timedelta(seconds=OTP_RESEND_SECONDS):
+        return None
+
+    sent_this_hour = (
+        db.query(OTP)
+        .filter(OTP.email == email, OTP.created_at > now - timedelta(hours=1))
+        .count()
+    )
+    if sent_this_hour >= OTP_MAX_PER_HOUR:
         return None
 
     code = generate_otp()

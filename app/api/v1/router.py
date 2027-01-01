@@ -14,6 +14,7 @@ from app.api.v1.endpoints import reward
 from app.api.v1.endpoints import chat
 from app.api.v1.endpoints import support
 from app.api.v1.endpoints import upload
+from app.api.v1.endpoints import pages
 
 api_router = APIRouter()
 
@@ -31,3 +32,4 @@ api_router.include_router(reward.router)
 api_router.include_router(chat.router)
 api_router.include_router(support.router)
 api_router.include_router(upload.router)
+api_router.include_router(pages.router)

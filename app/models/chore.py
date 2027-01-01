@@ -1,5 +1,6 @@
-from sqlalchemy import Column, Integer, String, Date, DateTime, ForeignKey, Table
+from sqlalchemy import Boolean, Column, Integer, String, Date, DateTime, ForeignKey, Table
 from sqlalchemy.orm import relationship
+from sqlalchemy.sql import false
 from datetime import datetime
 from app.database.base import Base
 
@@ -26,8 +27,10 @@ class Chore(Base):
     due_time = Column(String, nullable=True)  # e.g., "18:00"
     status = Column(String, default="open")  # "open" | "closed"
     points_reward = Column(Integer, default=0)
+    completed_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    awaiting_approval = Column(Boolean, default=False, server_default=false(), nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
 
     space = relationship("FamilySpace")
-    assignee = relationship("User")
+    assignee = relationship("User", foreign_keys=[assignee_id])
     assignees = relationship("User", secondary=chore_assignees)

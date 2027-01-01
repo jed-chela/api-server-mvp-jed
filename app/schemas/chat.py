@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import List, Optional
 from pydantic import BaseModel
 
-from app.schemas.user import UserResponse
+from app.schemas.user import UserPublic
 from app.services.upload_service import UploadUrl
 
 
@@ -37,7 +37,7 @@ class ChatMessageResponse(BaseModel):
     content: str
     media_url: Optional[str] = None
     created_at: datetime
-    sender: Optional[UserResponse] = None
+    sender: Optional[UserPublic] = None
 
     class Config:
         from_attributes = True
@@ -61,5 +61,5 @@ class ChatChannelResponse(BaseModel):
 
 
 class ChatChannelDetail(ChatChannelResponse):
-    members: List[UserResponse] = []
+    members: List[UserPublic] = []
     can_remove_members: bool = False

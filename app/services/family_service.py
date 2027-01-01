@@ -46,7 +46,7 @@ def leave_group_chats(db: Session, member: FamilyMember) -> None:
     ).delete(synchronize_session=False)
 
 
-def _leave_space(db: Session, member: FamilyMember) -> None:
+def leave_space(db: Session, member: FamilyMember) -> None:
     others = (
         db.query(FamilyMember)
         .filter(FamilyMember.space_id == member.space_id, FamilyMember.id != member.id)
@@ -91,7 +91,7 @@ def join_space(
             detail="User already belongs to a family space",
         )
     for member in current:
-        _leave_space(db, member)
+        leave_space(db, member)
 
     new_member = FamilyMember(
         user_id=user.id,

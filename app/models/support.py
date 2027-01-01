@@ -17,7 +17,19 @@ class SupportTicket(Base):
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
-    messages = relationship("SupportMessage", back_populates="ticket", cascade="all, delete-orphan")
+    messages = relationship(
+        "SupportMessage",
+        back_populates="ticket",
+        cascade="all, delete-orphan",
+        order_by="SupportMessage.id",
+    )
+
+    @property
+    def title(self) -> str:
+        """The start of the first message: people are not asked for a subject."""
+        text = self.messages[0].content.strip() if self.messages else ""
+        line = text.splitlines()[0] if text else "Photo"
+        return line if len(line) <= 60 else line[:57].rstrip() + "..."
 
 
 class SupportMessage(Base):

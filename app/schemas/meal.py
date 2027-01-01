@@ -1,7 +1,7 @@
 from pydantic import BaseModel
 from datetime import datetime
 from typing import Optional
-from app.schemas.user import UserResponse
+from app.schemas.user import UserPublic
 
 
 class MealPlanBase(BaseModel):
@@ -30,7 +30,7 @@ class MealPlanResponse(MealPlanBase):
     id: int
     space_id: int
     created_at: datetime
-    member: Optional[UserResponse] = None
+    member: Optional[UserPublic] = None
 
     class Config:
         from_attributes = True

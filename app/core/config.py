@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     LOG_OTP_CODES: bool = False
 
     PAYSTACK_SECRET_KEY: str = ""
+    # Given to the app. The app offers no paid plans until both keys are set.
+    PAYSTACK_PUBLIC_KEY: str = ""
 
     # Comma-separated ids of Afamilia staff accounts
     ADMIN_USER_IDS: str = ""

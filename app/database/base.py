@@ -18,3 +18,4 @@ from app.models.notification import Notification
 from app.models.reward import PointTransaction, RewardTier, Badge, BadgeClaim
 from app.models.chat import ChatChannel, ChannelMember, ChatMessage
 from app.models.support import SupportTicket, SupportMessage
+from app.models.settings import FamilySettings, UserSettings

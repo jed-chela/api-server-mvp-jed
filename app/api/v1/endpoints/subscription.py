@@ -1,4 +1,5 @@
 import json
+from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.concurrency import run_in_threadpool
@@ -9,7 +10,11 @@ from app.core.config import settings
 from app.database.deps import get_db, get_current_user
 from app.models.user import User
 from app.models.subscription import Subscription
-from app.schemas.subscription import SubscriptionVerifyRequest, SubscriptionResponse
+from app.schemas.subscription import (
+    CurrentPlanResponse,
+    SubscriptionResponse,
+    SubscriptionVerifyRequest,
+)
 from app.services import paystack_service
 
 router = APIRouter(prefix="/subscriptions", tags=["Subscriptions"])
@@ -35,6 +40,29 @@ def _activate_once(db: Session, user: User, transaction: dict, plan) -> Subscrip
     except IntegrityError:
         db.rollback()
         return _find(db, transaction["reference"])
+
+
+@router.get("/current", response_model=CurrentPlanResponse)
+def get_current_plan(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    active = (
+        db.query(Subscription)
+        .filter(
+            Subscription.user_id == current_user.id,
+            Subscription.status == "active",
+            Subscription.expires_at > datetime.utcnow(),
+        )
+        .order_by(Subscription.expires_at.desc())
+        .first()
+    )
+    ready = settings.PAYSTACK_SECRET_KEY and settings.PAYSTACK_PUBLIC_KEY
+    return CurrentPlanResponse(
+        plan_type=active.plan_type if active else "free",
+        expires_at=active.expires_at if active else None,
+        paystack_public_key=settings.PAYSTACK_PUBLIC_KEY if ready else None,
+    )
 
 
 @router.post("/verify", response_model=SubscriptionResponse)

@@ -19,3 +19,10 @@ class SubscriptionResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class CurrentPlanResponse(BaseModel):
+    plan_type: str  # "free" | "premium_monthly" | "premium_yearly"
+    expires_at: Optional[datetime] = None
+    # Empty while payments are not set up
+    paystack_public_key: Optional[str] = None

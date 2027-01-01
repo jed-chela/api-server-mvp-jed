@@ -8,9 +8,13 @@ from app.models.user import User
 from app.models.family import FamilyMember
 from app.models.photo import Album, Photo
 from app.schemas.photo import AlbumCreate, AlbumResponse, AlbumUpdate, PhotoResponse
+from app.services.settings_service import require_photo_access, require_photo_changes
 from app.services.upload_service import delete_image, save_image
 
-router = APIRouter(prefix="/albums", tags=["Albums & Photos"])
+router = APIRouter(
+    prefix="/albums", tags=["Albums & Photos"], dependencies=[Depends(require_photo_access)]
+)
+CHANGES = [Depends(require_photo_changes)]
 
 
 def get_user_space_id(db: Session, user_id: int) -> int:
@@ -33,7 +37,7 @@ def get_albums(
     return albums
 
 
-@router.post("/", response_model=AlbumResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/", response_model=AlbumResponse, status_code=status.HTTP_201_CREATED, dependencies=CHANGES)
 def create_album(
     payload: AlbumCreate,
     db: Session = Depends(get_db),
@@ -52,7 +56,7 @@ def create_album(
     return db_album
 
 
-@router.put("/{album_id}", response_model=AlbumResponse)
+@router.put("/{album_id}", response_model=AlbumResponse, dependencies=CHANGES)
 def rename_album(
     album_id: int,
     payload: AlbumUpdate,
@@ -89,7 +93,7 @@ def rename_album(
     return album
 
 
-@router.post("/{album_id}/photos", response_model=PhotoResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/{album_id}/photos", response_model=PhotoResponse, status_code=status.HTTP_201_CREATED, dependencies=CHANGES)
 def upload_photo(
     album_id: int,
     file: UploadFile = File(...),
@@ -115,7 +119,7 @@ def upload_photo(
     return db_photo
 
 
-@router.delete("/{album_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{album_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=CHANGES)
 def delete_album(
     album_id: int,
     db: Session = Depends(get_db),
@@ -137,7 +141,7 @@ def delete_album(
     return None
 
 
-@router.delete("/{album_id}/photos/{photo_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{album_id}/photos/{photo_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=CHANGES)
 def delete_photo(
     album_id: int,
     photo_id: int,

@@ -1,7 +1,7 @@
 from pydantic import BaseModel
 from datetime import date, datetime
 from typing import List, Optional
-from app.schemas.user import UserResponse
+from app.schemas.user import UserPublic
 
 
 class FamilySpaceBase(BaseModel):
@@ -42,7 +42,7 @@ class FamilyMemberResponse(BaseModel):
     display_name: Optional[str] = None
     birthdate: Optional[date] = None
     joined_at: datetime
-    user: Optional[UserResponse] = None
+    user: Optional[UserPublic] = None
 
     class Config:
         from_attributes = True

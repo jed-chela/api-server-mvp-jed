@@ -1,7 +1,7 @@
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
-from app.services import auth_service, email_service, otp_service
+from app.services import auth_service, email_service, login_limit_service, otp_service
 from app.core.security import (
     create_reset_token,
     create_signup_token,
@@ -45,6 +45,12 @@ def _issue_otp(db: Session, background: BackgroundTasks, email: str, purpose: st
 @router.post("/login")
 def login(payload: LoginRequest, db: Session = Depends(get_db)):
 
+    if login_limit_service.is_blocked(payload.email):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many attempts. Try again in 15 minutes or reset your password."
+        )
+
     try:
         result = auth_service.login_user(
             db,
@@ -58,7 +64,10 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
         )
 
     if not result:
+        login_limit_service.record_failure(payload.email)
         raise HTTPException(status_code=401, detail="Invalid credentials")
+
+    login_limit_service.clear(payload.email)
 
     return result
 
@@ -252,6 +261,7 @@ def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db))
     user.password_hash = hash_password(payload.new_password)
     user.email_verified = True  # the reset code was sent to this address
     db.commit()
+    login_limit_service.clear(user.email)
 
     return {
         "message": "Password updated"

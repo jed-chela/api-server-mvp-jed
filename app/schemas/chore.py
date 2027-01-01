@@ -1,7 +1,7 @@
 from pydantic import BaseModel
 from datetime import date as date_type, datetime
 from typing import List, Optional
-from app.schemas.user import UserResponse
+from app.schemas.user import UserPublic
 
 
 class ChoreBase(BaseModel):
@@ -34,8 +34,9 @@ class ChoreResponse(ChoreBase):
     id: int
     space_id: int
     created_at: datetime
-    assignee: Optional[UserResponse] = None
-    assignees: List[UserResponse] = []
+    assignee: Optional[UserPublic] = None
+    assignees: List[UserPublic] = []
+    awaiting_approval: bool = False
 
     class Config:
         from_attributes = True

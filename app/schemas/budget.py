@@ -1,7 +1,7 @@
 from pydantic import BaseModel
 from datetime import date as date_type, datetime
 from typing import List, Optional
-from app.schemas.user import UserResponse
+from app.schemas.user import UserPublic
 from app.services.upload_service import UploadUrl
 
 
@@ -25,8 +25,8 @@ class ExpenseResponse(ExpenseBase):
     budget_id: int
     created_by: Optional[int] = None
     created_at: datetime
-    creator: Optional[UserResponse] = None
-    payer: Optional[UserResponse] = None
+    creator: Optional[UserPublic] = None
+    payer: Optional[UserPublic] = None
 
     class Config:
         from_attributes = True

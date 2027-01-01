@@ -8,9 +8,12 @@ from app.models.family import FamilyMember
 from app.models.budget import Budget, Expense
 from app.schemas.budget import BudgetCreate, BudgetResponse, ExpenseCreate, ExpenseResponse
 from app.services.family_service import check_members
+from app.services.settings_service import require_finance_access
 from app.services.upload_service import delete_image
 
-router = APIRouter(prefix="/budgets", tags=["Budgets"])
+router = APIRouter(
+    prefix="/budgets", tags=["Budgets"], dependencies=[Depends(require_finance_access)]
+)
 
 NOT_A_MEMBER = "The person who paid is not a member of your family space"
 

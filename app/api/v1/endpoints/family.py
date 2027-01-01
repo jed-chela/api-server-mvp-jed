@@ -10,6 +10,7 @@ from app.models.user import User
 from app.models.family import FamilySpace, FamilyMember
 from app.models.invite import FamilyInvite
 from app.models.invite_link import FamilyInviteLink
+from app.models.settings import FamilySettings
 from app.schemas.family import (
     FamilyMemberDetailResponse,
     FamilyMemberResponse,
@@ -23,7 +24,9 @@ from app.schemas.invite_link import (
     InviteLinkInspectResponse,
     InviteLinkResponse,
 )
+from app.schemas.settings import FamilySettingsData, FamilySettingsResponse
 from app.services.family_service import announce_member, join_space, leave_group_chats
+from app.services.settings_service import family_settings, visible_members
 
 router = APIRouter(prefix="/family", tags=["Family"])
 
@@ -31,6 +34,54 @@ router = APIRouter(prefix="/family", tags=["Family"])
 # too many to guess while a link is valid.
 INVITE_CODE_CHARS = "23456789abcdefghjkmnpqrstuvwxyz"
 INVITE_CODE_LENGTH = 10
+
+
+def _space_for(db: Session, viewer: FamilyMember) -> dict:
+    space = viewer.space
+    return dict(
+        id=space.id,
+        name=space.name,
+        family_size=space.family_size,
+        priorities=space.priorities,
+        created_at=space.created_at,
+        members=visible_members(db, viewer, space.members),
+    )
+
+
+@router.get("/settings", response_model=FamilySettingsResponse)
+def get_family_settings(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    member = db.query(FamilyMember).filter(FamilyMember.user_id == current_user.id).first()
+    if not member:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User is not part of any family space"
+        )
+    chosen = family_settings(db, member.space_id)
+    return FamilySettingsResponse(**chosen.model_dump(), can_edit=member.role == "manager")
+
+
+@router.put("/settings", response_model=FamilySettingsResponse)
+def update_family_settings(
+    payload: FamilySettingsData,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Fields left out keep their value."""
+    member = db.query(FamilyMember).filter(FamilyMember.user_id == current_user.id).first()
+    if not member or member.role != "manager":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only family space managers can change these settings"
+        )
+    chosen = family_settings(db, member.space_id).model_copy(
+        update=payload.model_dump(exclude_unset=True)
+    )
+    db.merge(FamilySettings(space_id=member.space_id, **chosen.model_dump()))
+    db.commit()
+    return FamilySettingsResponse(**chosen.model_dump(), can_edit=True)
 
 
 @router.get("/space", response_model=FamilySpaceResponse)
@@ -44,7 +95,7 @@ def get_family_space(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="User is not part of any family space"
         )
-    return member.space
+    return _space_for(db, member)
 
 
 @router.put("/space", response_model=FamilySpaceResponse)
@@ -67,7 +118,7 @@ def rename_family_space(
         )
     member.space.name = name
     db.commit()
-    return member.space
+    return _space_for(db, member)
 
 
 @router.get("/members", response_model=List[FamilyMemberResponse])
@@ -83,7 +134,7 @@ def get_family_members(
         )
 
     members = db.query(FamilyMember).filter(FamilyMember.space_id == member.space_id).all()
-    return members
+    return visible_members(db, member, members)
 
 
 # -------------------------
@@ -282,6 +333,21 @@ def decline_invite(
 # MEMBER ROLE MANAGEMENT
 # -------------------------
 
+def _keep_a_manager(db: Session, member: FamilyMember) -> None:
+    if member.role != "manager":
+        return
+    other = db.query(FamilyMember.id).filter(
+        FamilyMember.space_id == member.space_id,
+        FamilyMember.role == "manager",
+        FamilyMember.id != member.id,
+    ).first()
+    if not other:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot demote the last manager in the family space"
+        )
+
+
 @router.put("/members/{member_id}/role", response_model=FamilyMemberResponse)
 def update_member_role(
     member_id: int,
@@ -309,6 +375,8 @@ def update_member_role(
             detail="Member not found in your family space"
         )
 
+    if role != "manager":
+        _keep_a_manager(db, target_member)
     target_member.role = role
     db.commit()
     db.refresh(target_member)
@@ -340,21 +408,8 @@ def update_member(
         )
 
     updates = payload.model_dump(exclude_unset=True)
-    if "role" in updates and updates["role"] != "manager" and target_member.role == "manager":
-        other_managers = (
-            db.query(FamilyMember)
-            .filter(
-                FamilyMember.space_id == current_member.space_id,
-                FamilyMember.role == "manager",
-                FamilyMember.id != target_member.id,
-            )
-            .count()
-        )
-        if other_managers == 0:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Cannot demote the last manager in the family space"
-            )
+    if "role" in updates and updates["role"] != "manager":
+        _keep_a_manager(db, target_member)
 
     for field, value in updates.items():
         setattr(target_member, field, value)

@@ -27,7 +27,8 @@ class ChangePasswordRequest(BaseModel):
     new_password: str
 
 
-class UserResponse(BaseModel):
+class UserPublic(BaseModel):
+    """A user as other family members see them, so without the date of birth."""
 
     id: int
     firstname: str
@@ -37,7 +38,6 @@ class UserResponse(BaseModel):
     phone_number: Optional[str] = None
     country_code: Optional[str] = None
     preferred_language: Optional[str] = None
-    date_of_birth: Optional[date] = None
     avatar_url: Optional[str] = None
 
     @computed_field
@@ -47,3 +47,13 @@ class UserResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class UserResponse(UserPublic):
+    """The account's own view."""
+    date_of_birth: Optional[date] = None
+    email_verified: bool = False
+
+
+class DeleteAccountRequest(BaseModel):
+    password: str
