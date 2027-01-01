@@ -3,6 +3,7 @@ from typing import List, Optional
 from pydantic import BaseModel
 
 from app.schemas.user import UserResponse
+from app.services.upload_service import UploadUrl
 
 
 class ChatChannelCreate(BaseModel):
@@ -11,9 +12,18 @@ class ChatChannelCreate(BaseModel):
     is_direct: bool = False
 
 
+class ChatChannelUpdate(BaseModel):
+    name: Optional[str] = None
+    image_url: Optional[UploadUrl] = None
+
+
+class ChannelMembersAdd(BaseModel):
+    user_ids: List[int]
+
+
 class ChatMessageCreate(BaseModel):
     content: str
-    media_url: Optional[str] = None
+    media_url: Optional[UploadUrl] = None
 
 
 class ChatReadRequest(BaseModel):
@@ -43,6 +53,13 @@ class ChatChannelResponse(BaseModel):
     unread_count: int = 0
     last_message: Optional[ChatMessageResponse] = None
     member_count: int = 0
+    is_default: bool = False
+    image_url: Optional[str] = None
 
     class Config:
         from_attributes = True
+
+
+class ChatChannelDetail(ChatChannelResponse):
+    members: List[UserResponse] = []
+    can_remove_members: bool = False

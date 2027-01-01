@@ -82,7 +82,7 @@ def test_core_domains_crud_and_cross_space_isolation(client: TestClient):
     photo_res = client.post(
         f"/albums/{album_id}/photos",
         headers=user_a["headers"],
-        files={"file": ("snow.png", BytesIO(b"pngbytes"), "image/png")},
+        files={"file": ("snow.png", BytesIO(b"\x89PNG\r\n\x1a\n"), "image/png")},
     )
     assert photo_res.status_code == 201
     photo_id = photo_res.json()["id"]

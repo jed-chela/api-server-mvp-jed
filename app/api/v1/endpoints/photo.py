@@ -1,7 +1,5 @@
-import os
-import shutil
-import uuid
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from typing import List
 
@@ -9,12 +7,10 @@ from app.database.deps import get_db, get_current_user
 from app.models.user import User
 from app.models.family import FamilyMember
 from app.models.photo import Album, Photo
-from app.schemas.photo import AlbumCreate, AlbumResponse, PhotoResponse
+from app.schemas.photo import AlbumCreate, AlbumResponse, AlbumUpdate, PhotoResponse
+from app.services.upload_service import delete_image, save_image
 
 router = APIRouter(prefix="/albums", tags=["Albums & Photos"])
-
-UPLOAD_DIR = os.path.join("static", "photos")
-os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 
 def get_user_space_id(db: Session, user_id: int) -> int:
@@ -56,6 +52,43 @@ def create_album(
     return db_album
 
 
+@router.put("/{album_id}", response_model=AlbumResponse)
+def rename_album(
+    album_id: int,
+    payload: AlbumUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    space_id = get_user_space_id(db, current_user.id)
+    album = db.query(Album).filter(Album.id == album_id, Album.space_id == space_id).first()
+    if not album:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Album not found"
+        )
+    name = payload.name.strip()
+    if not name:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="The album needs a name"
+        )
+    # Albums are picked by name when uploading
+    taken = db.query(Album).filter(
+        Album.space_id == space_id,
+        Album.id != album.id,
+        func.lower(Album.name) == name.lower()
+    ).first()
+    if taken:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Your family already has an album with that name"
+        )
+    album.name = name
+    db.commit()
+    db.refresh(album)
+    return album
+
+
 @router.post("/{album_id}/photos", response_model=PhotoResponse, status_code=status.HTTP_201_CREATED)
 def upload_photo(
     album_id: int,
@@ -71,20 +104,9 @@ def upload_photo(
             detail="Album not found in family space"
         )
 
-    # Generate a unique name and save file locally (Firebase placeholder)
-    file_ext = os.path.splitext(file.filename)[1]
-    unique_filename = f"{uuid.uuid4()}{file_ext}"
-    dest_path = os.path.join(UPLOAD_DIR, unique_filename)
-
-    with open(dest_path, "wb") as buffer:
-        shutil.copyfileobj(file.file, buffer)
-
-    # local placeholder serving URL
-    file_url = f"/static/photos/{unique_filename}"
-
     db_photo = Photo(
         album_id=album_id,
-        file_path=file_url,
+        file_path=save_image(file, "photos"),
         uploaded_by=current_user.id
     )
     db.add(db_photo)
@@ -107,18 +129,11 @@ def delete_album(
             detail="Album not found"
         )
 
-    # Delete actual files
-    for photo in album.photos:
-        filename = os.path.basename(photo.file_path)
-        local_path = os.path.join(UPLOAD_DIR, filename)
-        if os.path.exists(local_path):
-            try:
-                os.remove(local_path)
-            except Exception:
-                pass
-
+    files = [photo.file_path for photo in album.photos]
     db.delete(album)
     db.commit()
+    for path in files:
+        delete_image(path, "photos")
     return None
 
 
@@ -144,15 +159,8 @@ def delete_photo(
             detail="Photo not found"
         )
 
-    if photo.file_path:
-        filename = os.path.basename(photo.file_path)
-        local_path = os.path.join(UPLOAD_DIR, filename)
-        if os.path.exists(local_path):
-            try:
-                os.remove(local_path)
-            except OSError:
-                pass
-
+    path = photo.file_path
     db.delete(photo)
     db.commit()
+    delete_image(path, "photos")
     return None

@@ -8,6 +8,7 @@ from app.models.family import FamilyMember
 from app.models.budget import Budget, Expense
 from app.schemas.budget import BudgetCreate, BudgetResponse, ExpenseCreate, ExpenseResponse
 from app.services.family_service import check_members
+from app.services.upload_service import delete_image
 
 router = APIRouter(prefix="/budgets", tags=["Budgets"])
 
@@ -101,8 +102,11 @@ def delete_budget(
             detail="Budget not found"
         )
 
+    receipts = [e.receipt_url for e in db_budget.expenses]
     db.delete(db_budget)
     db.commit()
+    for receipt in receipts:
+        delete_image(receipt, "uploads")
     return None
 
 
@@ -146,6 +150,7 @@ def create_expense(
         category=payload.category,
         details=payload.details,
         expense_time=payload.expense_time,
+        receipt_url=payload.receipt_url,
         paid_by=payload.paid_by or current_user.id,
         created_by=current_user.id
     )
@@ -179,9 +184,12 @@ def update_expense(
         )
 
     check_members(db, space_id, [payload.paid_by], NOT_A_MEMBER, already=[expense.paid_by])
+    old_receipt = expense.receipt_url
     for field, value in payload.model_dump(exclude_unset=True).items():
         setattr(expense, field, value)
     db.commit()
+    if old_receipt != expense.receipt_url:
+        delete_image(old_receipt, "uploads")
     recalculate_budget(db, budget_id)
     db.refresh(expense)
     return expense
@@ -209,7 +217,9 @@ def delete_expense(
             detail="Expense not found"
         )
 
+    receipt = expense.receipt_url
     db.delete(expense)
     db.commit()
+    delete_image(receipt, "uploads")
     recalculate_budget(db, budget_id)
     return None

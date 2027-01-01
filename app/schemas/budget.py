@@ -2,6 +2,7 @@ from pydantic import BaseModel
 from datetime import date as date_type, datetime
 from typing import List, Optional
 from app.schemas.user import UserResponse
+from app.services.upload_service import UploadUrl
 
 
 class ExpenseBase(BaseModel):
@@ -11,6 +12,7 @@ class ExpenseBase(BaseModel):
     category: Optional[str] = None
     details: Optional[str] = None
     expense_time: Optional[str] = None  # e.g. "18:00"
+    receipt_url: Optional[UploadUrl] = None  # from POST /uploads/
     paid_by: Optional[int] = None  # defaults to whoever adds the expense
 
 

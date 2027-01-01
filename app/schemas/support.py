@@ -2,10 +2,12 @@ from datetime import datetime
 from typing import Optional
 from pydantic import BaseModel
 
+from app.services.upload_service import UploadUrl
+
 
 class SupportMessageCreate(BaseModel):
     content: str
-    media_url: Optional[str] = None
+    media_url: Optional[UploadUrl] = None
 
 
 class SupportMessageResponse(BaseModel):

@@ -32,6 +32,7 @@ class Expense(Base):
     category = Column(String, nullable=True)
     details = Column(String, nullable=True)
     expense_time = Column(String, nullable=True)  # e.g., "18:00"
+    receipt_url = Column(String, nullable=True)
     paid_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)

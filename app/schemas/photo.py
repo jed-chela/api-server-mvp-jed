@@ -32,6 +32,10 @@ class AlbumCreate(AlbumBase):
     pass
 
 
+class AlbumUpdate(BaseModel):
+    name: str
+
+
 class AlbumResponse(AlbumBase):
     id: int
     space_id: int

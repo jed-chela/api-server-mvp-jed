@@ -40,6 +40,12 @@ def ensure_schema_columns(target_engine) -> None:
         "ALTER TABLE events ADD COLUMN IF NOT EXISTS end_time VARCHAR",
         "ALTER TABLE family_invites ADD COLUMN IF NOT EXISTS display_name VARCHAR",
         "ALTER TABLE family_invites ADD COLUMN IF NOT EXISTS birthdate DATE",
+        "ALTER TABLE chat_channels ADD COLUMN IF NOT EXISTS image_url VARCHAR",
+        "ALTER TABLE chat_channels ADD COLUMN IF NOT EXISTS is_default BOOLEAN NOT NULL DEFAULT FALSE",
+        "ALTER TABLE expenses ADD COLUMN IF NOT EXISTS receipt_url VARCHAR",
+        "UPDATE chat_channels SET is_default = TRUE WHERE id IN "
+        "(SELECT MIN(id) FROM chat_channels WHERE name = 'Family' AND NOT is_direct GROUP BY space_id) "
+        "AND space_id NOT IN (SELECT space_id FROM chat_channels WHERE is_default)",
     ]
     with target_engine.begin() as conn:
         for stmt in ddl_statements:

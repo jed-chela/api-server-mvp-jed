@@ -23,7 +23,7 @@ from app.schemas.invite_link import (
     InviteLinkInspectResponse,
     InviteLinkResponse,
 )
-from app.services.family_service import announce_member, join_space
+from app.services.family_service import announce_member, join_space, leave_group_chats
 
 router = APIRouter(prefix="/family", tags=["Family"])
 
@@ -409,6 +409,7 @@ def delete_member(
                 detail="Cannot remove the last manager in the family space"
             )
 
+    leave_group_chats(db, target_member)
     db.delete(target_member)
     db.commit()
     return None

@@ -13,6 +13,7 @@ from app.api.v1.endpoints import notification
 from app.api.v1.endpoints import reward
 from app.api.v1.endpoints import chat
 from app.api.v1.endpoints import support
+from app.api.v1.endpoints import upload
 
 api_router = APIRouter()
 
@@ -29,3 +30,4 @@ api_router.include_router(notification.router)
 api_router.include_router(reward.router)
 api_router.include_router(chat.router)
 api_router.include_router(support.router)
+api_router.include_router(upload.router)

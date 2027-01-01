@@ -36,6 +36,16 @@ def check_members(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=detail)
 
 
+def leave_group_chats(db: Session, member: FamilyMember) -> None:
+    """Direct chats stay, so the other person keeps the conversation."""
+    groups = db.query(ChatChannel.id).filter(
+        ChatChannel.space_id == member.space_id, ChatChannel.is_direct.is_(False)
+    )
+    db.query(ChannelMember).filter(
+        ChannelMember.user_id == member.user_id, ChannelMember.channel_id.in_(groups)
+    ).delete(synchronize_session=False)
+
+
 def _leave_space(db: Session, member: FamilyMember) -> None:
     others = (
         db.query(FamilyMember)
@@ -55,6 +65,7 @@ def _leave_space(db: Session, member: FamilyMember) -> None:
         db.query(FamilyInvite).filter(
             FamilyInvite.space_id == member.space_id, FamilyInvite.status == "pending"
         ).update({FamilyInvite.status: "cancelled"}, synchronize_session=False)
+    leave_group_chats(db, member)
     db.delete(member)
 
 
@@ -96,10 +107,8 @@ def join_space(
         db.query(ChatChannel)
         .filter(
             ChatChannel.space_id == space_id,
-            ChatChannel.is_direct.is_(False),
-            ChatChannel.name == "Family",
+            ChatChannel.is_default.is_(True),
         )
-        .order_by(ChatChannel.id)
         .first()
     )
     if family_chat and not any(m.user_id == user.id for m in family_chat.members):

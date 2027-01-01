@@ -14,6 +14,9 @@ class ChatChannel(Base):
     space_id = Column(Integer, ForeignKey("family_spaces.id", ondelete="CASCADE"), index=True, nullable=False)
     name = Column(String, nullable=False)
     is_direct = Column(Boolean, default=False, nullable=False)
+    # The chat everyone in the family belongs to
+    is_default = Column(Boolean, default=False, nullable=False)
+    image_url = Column(String, nullable=True)
     created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 

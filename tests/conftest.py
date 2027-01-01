@@ -64,6 +64,7 @@ def sent_codes(monkeypatch) -> list[tuple[str, str, str]]:
 @pytest.fixture(autouse=True)
 def avatar_dir(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr("app.api.v1.endpoints.users.AVATAR_DIR", str(tmp_path))
+    monkeypatch.setattr("app.services.upload_service.STATIC_DIR", str(tmp_path))
 
 
 @pytest.fixture()
