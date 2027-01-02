@@ -92,6 +92,12 @@ def social_login(payload: SocialLoginRequest, db: Session = Depends(get_db)):
 @router.post("/signup")
 def signup(payload: SignUpRequest, background: BackgroundTasks, db: Session = Depends(get_db)):
 
+    if not auth_service.is_old_enough(payload.date_of_birth):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"You must be at least {auth_service.MINIMUM_AGE} years old to create an account"
+        )
+
     existing = db.query(User).filter(User.email == payload.email).first()
     if existing:
         raise HTTPException(

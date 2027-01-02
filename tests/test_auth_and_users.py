@@ -1,7 +1,9 @@
+from datetime import date
 from io import BytesIO
 from fastapi.testclient import TestClient
 
 from app.core.config import settings
+from app.services.auth_service import is_old_enough
 from tests.conftest import create_user_and_space
 
 
@@ -144,3 +146,28 @@ def test_users_route_prefix_fixed_and_profile_avatar_password(client: TestClient
         json={"current_password": "Pass123!", "new_password": "BetterPassword1!"},
     )
     assert ok_pw.status_code == 200
+
+
+def test_signup_needs_the_minimum_age(client: TestClient):
+    def signup(email, born):
+        return client.post("/auth/signup", json={
+            "fullname": "Ada Lovelace", "email": email, "country_code": "+234",
+            "phone_number": "8012345678", "preferred_language": "en",
+            "date_of_birth": born.isoformat(), "password": "Secret123!",
+        })
+
+    today = date.today()
+    refused = signup("young@example.com", date(today.year - 12, 1, 1))
+    assert refused.status_code == 400
+    assert "at least 13" in refused.json()["detail"]
+    assert signup("future@example.com", date(today.year + 1, 1, 1)).status_code == 400
+    # Nothing was saved, so the same email works with an allowed date
+    assert signup("young@example.com", date(today.year - 14, 1, 1)).status_code == 200
+
+
+def test_age_counts_from_the_birthday():
+    today = date(2027, 3, 1)
+    assert is_old_enough(date(2014, 3, 1), today)
+    assert not is_old_enough(date(2014, 3, 2), today)
+    assert is_old_enough(date(2012, 2, 29), date(2025, 3, 1))
+    assert not is_old_enough(date(2012, 2, 29), date(2025, 2, 28))
