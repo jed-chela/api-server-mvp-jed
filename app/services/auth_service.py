@@ -1,7 +1,19 @@
+from datetime import date
+
 from sqlalchemy.orm import Session
 
 from app.models.user import User
 from app.core.security import hash_password, verify_password, create_access_token
+
+
+# The Terms and Privacy Policy state this age. The app checks it too (utils/dates.ts).
+MINIMUM_AGE = 13
+
+
+def is_old_enough(date_of_birth: date, today: date | None = None) -> bool:
+    today = today or date.today()
+    birthday_to_come = (today.month, today.day) < (date_of_birth.month, date_of_birth.day)
+    return today.year - date_of_birth.year - birthday_to_come >= MINIMUM_AGE
 
 
 # -------------------------
