@@ -21,55 +21,62 @@ button:disabled{opacity:.6}#result{margin-top:16px;font-weight:600}
 # The same text as the Privacy Policy tab in the app (screens/Legal.tsx).
 PRIVACY = [
     ("What We Collect", [
-        "Account info: name, email, phone number.",
-        "Family data: roles (Parent, Child, Relative, Guest).",
-        "Content: photos, stories, chores, events, chat messages.",
-        "Device info: to secure logins and manage access.",
-        "Payment details: if you subscribe to Premium.",
+        "Account info: name, username, email, phone number, date of birth, language, profile photo and password. We store the password only in scrambled (hashed) form.",
+        "Family info: your family space, each member’s role, display name and birthday, and the invitations you send.",
+        "What you add: photos, messages, chores, points, events, meals, budgets, expenses and receipts.",
+        "Support messages you send us.",
+        "Payments: if paid plans are available and you buy one, we keep the plan, amount, date and payment reference. The payment provider handles your card details. We do not store them.",
+        "We do not collect your location or contacts, and the app has no advertising or analytics tracking.",
     ]),
     ("How We Use Your Data", [
-        "To provide family features: calendar, chores, rewards, memories, chat.",
-        "To personalize your dashboard (e.g., showing chores first if that’s your priority).",
-        "To send notifications and reminders.",
-        "To process payments (Premium subscriptions).",
-        "To improve the app safely with anonymized analytics.",
+        "To run the family features: calendar, chores, rewards, photos, chat, meals and budgets.",
+        "To sign you in and keep accounts safe.",
+        "To send sign-in codes, notifications in the app and, if you turn them on, email notifications.",
+        "To answer your support messages.",
+        "To process payments, if you buy a paid plan.",
     ]),
     ("Who Can See Your Data", [
-        "Inside your family space: Parents decide what children, relatives, and guests can access.",
-        "Afamilia staff do not view your family content unless you request support.",
+        "Members of your family space can see what is shared there. Private and group chats are shown only to the people in them.",
+        "Family managers can limit some things, such as whether children see budgets and whether guests see photos.",
+        "Photos and receipts have long, random web addresses. Anyone who has the exact address can open the file without signing in, so share these addresses with care.",
+        "Our team looks at family content only when it is needed to help you, keep the service safe or follow the law.",
         "We do not share your data with advertisers.",
     ]),
     ("Children’s Privacy", [
-        "Children’s accounts are protected by default.",
-        "No child can sign up without a Parent account.",
-        "Parents control visibility of children’s data.",
-        "We comply with global child-protection standards (COPPA-style).",
+        "Accounts are for people aged 13 and over. Please do not create an account for a younger child.",
+        "Parents can limit what children see and do in the family space.",
+        "If you believe a child under 13 has an account, write to us and we will delete it.",
     ]),
     ("Data Storage & Security", [
-        "Your data is stored securely in encrypted servers.",
-        "Photos and messages are accessible only within your family space.",
-        "If you delete your account, your family data is permanently erased.",
+        "Data is encrypted while it travels between the app and our servers.",
+        "Our servers are run by a hosting company and may be outside your country.",
+        "No service can be completely secure. Use a strong password and do not share it.",
     ]),
     ("Your Rights", [
-        "Access and download your data.",
-        "Correct inaccurate information.",
-        "Delete your account and all associated family data.",
-        "Opt-out of non-essential notifications or emails.",
+        "See and correct your information in the app.",
+        "Ask us for a copy of your data by email.",
+        "Delete your account in the app or on our website.",
+        "Turn email notifications on or off in Settings.",
     ]),
     ("Sharing & Third Parties", [
         "We never sell your data.",
-        "Third parties are only used for secure payments and storage services.",
-        "Any third-party provider must meet global data protection standards.",
+        "We use other companies only to run Afamilia: Railway for hosting and storage, Brevo for email and, for paid plans, Paystack for payments.",
+        "We may share data when the law requires it.",
     ]),
-    ("Data Retention", [
-        "We keep your data as long as your account is active.",
-        "Deleted accounts are erased within 30 days.",
+    ("Deleting Your Data", [
+        "We keep your data while your account is active.",
+        "When you delete your account, your profile, settings, notifications, points and support messages are deleted right away.",
+        "If you are the only member, your family space and everything in it is deleted too.",
+        "If other people are in your family space, the messages, photos, events and expenses you added stay there for them, without your name. You can delete album photos, events and expenses first. Chat messages cannot be deleted in the app, so write to us if you want them removed.",
+        "Copies may remain in server backups until those backups expire.",
     ]),
     ("Updates to This Policy", [
-        "We may update this Privacy Policy from time to time.",
-        "Parents will be notified of major changes.",
+        "We may update this Privacy Policy from time to time. The date at the top shows the last change.",
+        "We will tell you about major changes.",
     ]),
-    ("Contact Our Data Protection Officer (DPO)", ["Email: privacy@afamilia.app"]),
+    ("Contact Us", [
+        "Email: support@afamilia.app",
+    ]),
 ]
 
 
@@ -92,8 +99,8 @@ def privacy_page() -> HTMLResponse:
     )
     return _page(
         "Privacy Policy",
-        "<p>Last Updated: 26th Jan 2025</p><p>Your privacy matters to us. Afamilia is built with "
-        "families first, meaning your data stays private and secure.</p>"
+        "<p>Last Updated: 1st Jan 2027</p><p>Your privacy matters to us. This page explains what "
+        "Afamilia collects, why, and the choices you have.</p>"
         f'{sections}<p><a href="/delete-account">Delete your account</a></p>',
     )
 
